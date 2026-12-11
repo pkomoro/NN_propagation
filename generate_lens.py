@@ -7,20 +7,29 @@ from matplotlib import pyplot as plt
 
 
 if __name__ == "__main__":
-    params = PropagationParams.get_example_propagation_data()
+    
 
-    params.matrix_size = 1024
-    params.pixel_size = 0.2
-    params.distance = 118
-    params.focal_length = params.distance
-    frequency = 98  # GHz 96.2 GHz for 90 mW IMPATT, 95.3 for 900 mW IMPATT, 98 GHz for photomixing
+    antenna_gain = 16.5  # dBi 16.5 and 20.7 for Eravant WR4.3
+    gaussian_beam_truncation = 2.24 # no. of standard deviations (sigma) at which the Gaussian beam is truncated at the lens aperture
+    lens_diameter = 300  # mm; 175 for PAPS; 187 mm or 300 mm for THz link
+    frequency = 250  # GHz 96.2 GHz for 90 mW IMPATT, 95.3 for 900 mW IMPATT, 98 GHz for photomixing
+    
+
+    params = PropagationParams.get_example_propagation_data()
     params.wavelength = params.get_wavelength_from_frequency(frequency)
-    radius = 187/2  # radius in mm; 175 for PAPS; 187 mm for THz link
+    params.matrix_size = 2048
+    params.pixel_size = 0.2
+
+    params.distance = params.wavelength * 10**(antenna_gain / 10) / 4 / np.pi * np.sqrt(np.pi**2 * lens_diameter**2 / (gaussian_beam_truncation**2 * params.wavelength**2 * 10**(antenna_gain / 10)) - 1)
+    params.focal_length = params.distance
+    print("Focal length:", params.focal_length, "mm")
+    
+    radius = lens_diameter/2 
     n = 1.513 # refractive index of the lens material - COC
 
-    # phase = np.mod(get_lens_distribution(params),2*np.pi) * circle_aperture(params, radius, 1)
+    phase = np.mod(get_lens_distribution(params),2*np.pi) * circle_aperture(params, radius, 1)
 
-    filename = "outs/THz-link/Lens_v" + str(frequency) + "GHz_f" + str(params.distance) + "mm_px" + str(params.pixel_size) + "mm_r" + str(radius) + "mm.bmp"
+    filename = "outs/THz-link/Lens_v" + str(frequency) + "GHz_G" + str(antenna_gain) + "dB_σ" + str(gaussian_beam_truncation) + "_d" + str(lens_diameter) + "mm_f" + str(params.focal_length) + "mm.bmp"
     # plt.imsave(filename, phase, cmap='gray', vmin=0, vmax=2*np.pi)
 
 
@@ -29,7 +38,7 @@ if __name__ == "__main__":
     phase_lens = np.mod(phase_unwrapped, 2 * np.pi)
     
     height_profile = phase_lens / 2 / np.pi * params.wavelength / (n - 1)
-    print("Height:", max(height_profile))
+    print("Height: %.2f mm" % max(height_profile))
 
     
     fig, ax = plt.subplots()
@@ -46,6 +55,10 @@ if __name__ == "__main__":
     
     gradient = np.gradient(height_profile_unwrapped, r)
     angle_deg = np.degrees(-np.arctan(gradient))
+
+    print("Max angle: %.2f deg" % max(angle_deg))
+
+    print("Narrowest zone width: %.2f mm" % (max(height_profile) / np.tan(np.radians(max(angle_deg)))))
 
 
     Rs = Fresnel_reflection(1, n, np.radians(angle_deg), True)
